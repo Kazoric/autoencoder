@@ -7,9 +7,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from core import Trainer
-from losses import joint_loss
+from losses import joint_loss, vae_loss
 from models.ae_model import AEModel
-from models.linear import AE
+from models.linear import AE, VAE
+from models.conv import ConvAE, ConvVAE
+
 
 # MNIST Data Preparation
 transform = transforms.ToTensor()
@@ -24,22 +26,23 @@ use_classifier = True
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 model = AEModel(
-    ae_class=AE,
-    ae_kwargs={"input_dim": 784, "latent_dim": 2},
+    ae_class=ConvVAE,
+    ae_kwargs={"in_channels": 1, "latent_dim": 2},
     num_classes=10 if use_classifier else None,
     use_classifier=use_classifier,
 ).to(device)
 optimizer = optim.Adam(model.parameters(), lr=1e-3)
 epochs = 20
 
-trainer = Trainer(model, optimizer, loss_fn=joint_loss, device=device)
+trainer = Trainer(model, optimizer, loss_fn=vae_loss, device=device)
 trainer.train(train_loader, epochs=20)
 
 # Extracting Coordinates and Preparing the Interface
 model.eval()
 with torch.no_grad():
     images, labels = next(iter(test_loader))
-    z_points = model.ae.encode(images.view(-1, 28 * 28).to(device)).cpu().numpy()
+    # z_points = model.ae.encode(images.view(-1, 28 * 28).to(device)).cpu().numpy()
+    z_points = model.ae.encode(images.to(device)).cpu().numpy()
     labels = labels.numpy()
 
 fig, (ax_map, ax_img) = plt.subplots(1, 2, figsize=(12, 5))
