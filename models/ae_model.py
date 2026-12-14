@@ -1,15 +1,23 @@
+from typing import Type
 
 import torch.nn as nn
 
-from models.linear.ae import AE
+from models.base import BaseAE
 from models.classifier import Classifier
 
 
 class AEModel(nn.Module):
-    def __init__(self, input_dim=28 * 28, latent_dim=2, num_classes=None, use_classifier=False):
+    def __init__(
+        self,
+        ae_class: Type[BaseAE],
+        ae_kwargs: dict = None,
+        num_classes: int = None,
+        use_classifier: bool = False,
+    ):
         super().__init__()
 
-        self.ae = AE(input_dim=input_dim, latent_dim=latent_dim)
+        ae_kwargs = ae_kwargs or {}
+        self.ae = ae_class(**ae_kwargs)
 
         self.use_classifier = use_classifier
 
@@ -17,13 +25,12 @@ class AEModel(nn.Module):
             if num_classes is None:
                 raise ValueError("num_classes must be provided when using classifier")
 
-            self.classifier = Classifier(latent_dim=latent_dim, num_classes=num_classes)
+            self.classifier = Classifier(
+                latent_dim=ae_kwargs.get("latent_dim", 2), num_classes=num_classes
+            )
 
     def forward(self, x):
-        # Encode
         z = self.ae.encode(x)
-
-        # Decode
         reconstruction = self.ae.decode(z)
 
         outputs = {
@@ -31,7 +38,6 @@ class AEModel(nn.Module):
             "latent": z
         }
 
-        # Optional classification
         if self.use_classifier:
             logits = self.classifier(z)
             outputs["logits"] = logits
