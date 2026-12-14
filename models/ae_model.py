@@ -1,5 +1,4 @@
-from typing import Type
-
+from torch import Tensor
 import torch.nn as nn
 
 from models.base import BaseAE
@@ -9,7 +8,7 @@ from models.classifier import Classifier
 class AEModel(nn.Module):
     def __init__(
         self,
-        ae_class: Type[BaseAE],
+        ae_class: type[BaseAE],
         ae_kwargs: dict = None,
         num_classes: int = None,
         use_classifier: bool = False,
@@ -29,17 +28,10 @@ class AEModel(nn.Module):
                 latent_dim=ae_kwargs.get("latent_dim", 2), num_classes=num_classes
             )
 
-    def forward(self, x):
-        z = self.ae.encode(x)
-        reconstruction = self.ae.decode(z)
-
-        outputs = {
-            "reconstruction": reconstruction,
-            "latent": z
-        }
+    def forward(self, x: Tensor) -> dict:
+        outputs = self.ae(x)
 
         if self.use_classifier:
-            logits = self.classifier(z)
-            outputs["logits"] = logits
+            outputs["logits"] = self.classifier(outputs["latent"])
 
         return outputs

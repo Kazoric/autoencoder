@@ -13,5 +13,5 @@ class BaseAE(nn.Module):
         raise NotImplementedError
 
     @abstractmethod
-    def forward(self, *inputs: Tensor) -> Tensor:
+    def forward(self, x: Tensor) -> dict:
         pass

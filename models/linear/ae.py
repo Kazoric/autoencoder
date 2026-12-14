@@ -32,7 +32,9 @@ class AE(BaseAE):
     def decode(self, z: Tensor) -> Tensor:
         return self.decoder(z)
 
-    def forward(self, x):
+    def forward(self, x: Tensor) -> dict:
         z = self.encode(x)
-        reconstruction = self.decode(z)
-        return reconstruction, x
+        return {
+            "reconstruction": self.decode(z),
+            "latent": z,
+        }
