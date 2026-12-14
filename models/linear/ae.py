@@ -5,7 +5,7 @@ from models.base import BaseAE
 
 # Definition of the AE
 class AE(BaseAE):
-    def __init__(self, input_dim=784, latent_dim=2):
+    def __init__(self, input_dim: int = 784, latent_dim: int = 2):
         super().__init__()
 
         self.encoder = nn.Sequential(
