@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from models.ae_model import AEModel
+from models.linear import AE
 
 # MNIST Data Preparation
 transform = transforms.ToTensor()
@@ -16,21 +17,29 @@ test_dataset = datasets.MNIST(root='./data', train=False, download=True, transfo
 train_loader = DataLoader(train_dataset, batch_size=128, shuffle=True)
 test_loader = DataLoader(test_dataset, batch_size=2500, shuffle=False)
 
-# Combined Loss Function (Reconstruction + Classification)
+# Combined Loss Function (Reconstruction + optional Classification)
 def joint_loss(recon_x, x, class_logits, labels, cls_weight=50.0):
     BCE = F.binary_cross_entropy(recon_x.view(-1, 784), x.view(-1, 784), reduction='sum')
+    if class_logits is None:
+        return BCE
     # Classification error (multiplied by cls_weight to enforce separation)
     CLS = F.cross_entropy(class_logits, labels, reduction='sum')
-    
     return BCE + (cls_weight * CLS)
 
-# 4. Joint Training
+# Training configuration: switch to False to train the AE alone
+use_classifier = True
+
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-model = AEModel(input_dim=784, latent_dim=2, num_classes=10, use_classifier=True).to(device)
+model = AEModel(
+    ae_class=AE,
+    ae_kwargs={"input_dim": 784, "latent_dim": 2},
+    num_classes=10 if use_classifier else None,
+    use_classifier=use_classifier,
+).to(device)
 optimizer = optim.Adam(model.parameters(), lr=1e-3)
 epochs = 20
 
-print("Training the VAE + Classifier...")
+print("Training the AE + Classifier..." if use_classifier else "Training the AE...")
 for epoch in range(epochs):
     total_loss = 0
     correct = 0
@@ -39,21 +48,23 @@ for epoch in range(epochs):
         
         optimizer.zero_grad()
         outputs = model(images)
-        recon_images = outputs["reconstruction"]
-        z = outputs["latent"]
         class_logits = outputs.get("logits", None)
-        loss = joint_loss(recon_images, images, class_logits, labels)
+        loss = joint_loss(outputs["reconstruction"], images, class_logits, labels)
         loss.backward()
         optimizer.step()
         
         total_loss += loss.item()
-        preds = class_logits.argmax(dim=1)
-        correct += (preds == labels).sum().item()
+        if use_classifier:
+            preds = class_logits.argmax(dim=1)
+            correct += (preds == labels).sum().item()
         
-    acc = 100 * correct / len(train_dataset)
-    print(f"Epoch {epoch+1}/{epochs} - Loss: {total_loss/len(train_dataset):.2f} - Classifier Accuracy: {acc:.1f}%")
+    msg = f"Epoch {epoch+1}/{epochs} - Loss: {total_loss/len(train_dataset):.2f}"
+    if use_classifier:
+        acc = 100 * correct / len(train_dataset)
+        msg += f" - Classifier Accuracy: {acc:.1f}%"
+    print(msg)
 
-# 5. Extracting Coordinates and Preparing the Interface
+# Extracting Coordinates and Preparing the Interface
 model.eval()
 with torch.no_grad():
     images, labels = next(iter(test_loader))
@@ -66,7 +77,7 @@ plt.subplots_adjust(wspace=0.3)
 scatter = ax_map.scatter(z_points[:, 0], z_points[:, 1], c=labels, cmap='tab10', alpha=0.7, s=15)
 cbar = plt.colorbar(scatter, ax=ax_map, ticks=range(10))
 cbar.set_label('Actual Digit')
-ax_map.set_title("Latent Space Structured by the Classifier")
+ax_map.set_title("Latent Space Structured by the Classifier" if use_classifier else "Latent Space")
 ax_map.set_xlabel("X Dimension")
 ax_map.set_ylabel("Y Dimension")
 ax_map.grid(True, linestyle='--', alpha=0.3)
@@ -86,13 +97,16 @@ def update_image(event):
             with torch.no_grad():
                 z_tensor = torch.tensor([[x, y]], dtype=torch.float32).to(device)
                 generated = model.ae.decode(z_tensor).view(28, 28).cpu().numpy()
-                # The classifier also predicts which digit is displayed under your cursor!
-                probs = F.softmax(model.classifier(z_tensor), dim=1)
-                pred_digit = probs.argmax().item()
-                confidence = probs.max().item() * 100
+                title = f"Generated | X={x:.2f}, Y={y:.2f}"
+                if use_classifier:
+                    # The classifier also predicts which digit is displayed under your cursor!
+                    probs = F.softmax(model.classifier(z_tensor), dim=1)
+                    pred_digit = probs.argmax().item()
+                    confidence = probs.max().item() * 100
+                    title = f"Generated: {pred_digit} ({confidence:.0f}%) | X={x:.2f}, Y={y:.2f}"
             
             img_display.set_data(generated)
-            ax_img.set_title(f"Generated: {pred_digit} ({confidence:.0f}%) | X={x:.2f}, Y={y:.2f}")
+            ax_img.set_title(title)
             fig.canvas.draw_idle()
 
 fig.canvas.mpl_connect('button_press_event', update_image)

@@ -1,6 +1,5 @@
 import torch.nn as nn
 
-# Definition of the VAE
 class Classifier(nn.Module):
     def __init__(self, latent_dim=2, num_classes=10):
         super().__init__()
