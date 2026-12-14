@@ -50,3 +50,41 @@ def show_latent_map(model, z_points, labels, device, use_classifier: bool = Fals
 
     print("Window ready! Move the cursor between the colored clusters.")
     plt.show()
+
+
+def show_latent_grid(model, device, n: int = 15, limit: float = 3.0, save_path: str = None):
+    digit_size = 28
+    figure = np.zeros((digit_size * n, digit_size * n))
+
+    grid_x = np.linspace(-limit, limit, n)
+    grid_y = np.linspace(limit, -limit, n)
+
+    model.eval()
+    with torch.no_grad():
+        zs = torch.tensor(
+            [[xi, yi] for yi in grid_y for xi in grid_x],
+            dtype=torch.float32,
+        ).to(device)
+        decoded = model.ae.decode(zs).view(-1, digit_size, digit_size).cpu().numpy()
+
+    idx = 0
+    for i in range(n):
+        for j in range(n):
+            figure[i * digit_size:(i + 1) * digit_size,
+                   j * digit_size:(j + 1) * digit_size] = decoded[idx]
+            idx += 1
+
+    plt.figure(figsize=(10, 10))
+    plt.imshow(figure, cmap='gray')
+
+    pixel_ticks = np.arange(digit_size // 2, n * digit_size, digit_size)
+    plt.xticks(pixel_ticks, np.round(grid_x, 1))
+    plt.yticks(pixel_ticks, np.round(grid_y, 1))
+    plt.xlabel("Dimension latente X")
+    plt.ylabel("Dimension latente Y")
+    plt.title(f"Mosaïque de l'espace latent ({n}x{n})")
+
+    plt.tight_layout()
+    if save_path is not None:
+        plt.savefig(save_path, dpi=200, bbox_inches='tight')
+    plt.show()
