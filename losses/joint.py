@@ -1,16 +1,12 @@
-import torch.nn.functional as F
-
 from losses.recon import recon_loss
+from losses.classification import classification_loss
 
-def joint_loss(outputs, images, labels=None, cls_weight=50.0):
+def joint_loss(outputs, images, labels=None, cls_weight: float = 50.0) -> dict:
     losses = recon_loss(outputs, images)
+    losses.update(classification_loss(outputs, labels))
+
     total = losses["recon"]
-
-    logits = outputs.get("logits", None)
-    if logits is not None and labels is not None:
-        CLS = F.cross_entropy(logits, labels, reduction='sum')
-        total = total + cls_weight * CLS
-        losses["cls"] = CLS
-
+    if "cls" in losses:
+        total = total + cls_weight * losses["cls"]
     losses["loss"] = total
     return losses
