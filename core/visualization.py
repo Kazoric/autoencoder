@@ -3,6 +3,8 @@ import torch.nn.functional as F
 import matplotlib.pyplot as plt
 import numpy as np
 
+from data.transforms import add_gaussian_noise
+
 
 def show_latent_map(model, z_points, labels, device, use_classifier: bool = False):
     z_points = z_points.cpu().numpy()
@@ -87,4 +89,43 @@ def show_latent_grid(model, device, n: int = 15, limit: float = 3.0, save_path: 
     plt.tight_layout()
     if save_path is not None:
         plt.savefig(save_path, dpi=200, bbox_inches='tight')
+    plt.show()
+
+
+def show_denoising(model, images, labels, device, use_classifier: bool = False,
+                   noise_std: float = 0.3, n: int = 8):
+    model.eval()
+    images = images[:n].to(device)
+    labels = labels[:n]
+    n = images.size(0)
+
+    noisy = add_gaussian_noise(images, std=noise_std)
+
+    with torch.no_grad():
+        outputs = model(noisy)
+        denoised = outputs["reconstruction"].view(-1, 28, 28).cpu().numpy()
+        preds = None
+        if use_classifier:
+            preds = outputs["logits"].argmax(dim=1).cpu().numpy()
+
+    fig, axes = plt.subplots(3, n, figsize=(1.5 * n, 4.5))
+    if n == 1:
+        axes = axes.reshape(3, 1)
+
+    for j in range(n):
+        axes[0, j].imshow(images[j].view(28, 28).cpu().numpy(), cmap='gray')
+        axes[0, j].set_title(str(labels[j].item()))
+        axes[1, j].imshow(noisy[j].view(28, 28).cpu().numpy(), cmap='gray')
+        axes[2, j].imshow(denoised[j], cmap='gray')
+        if preds is not None:
+            axes[2, j].set_title(f"pred {preds[j]}")
+
+    for r, name in enumerate(["Original", f"Noisy (std={noise_std})", "Denoised"]):
+        axes[r, 0].set_ylabel(name)
+
+    for ax in axes.flat:
+        ax.set_xticks([])
+        ax.set_yticks([])
+
+    plt.tight_layout()
     plt.show()

@@ -3,7 +3,8 @@ import torch.optim as optim
 from torchvision import datasets, transforms
 from torch.utils.data import DataLoader
 
-from core import Trainer, evaluate, get_latent_points, show_latent_map, show_latent_grid
+from core import Trainer, evaluate, get_latent_points, show_latent_map, show_latent_grid, show_denoising
+from data import get_mnist_loaders
 from losses import recon_loss, joint_loss, vae_loss
 from models.ae_model import AEModel
 from models.linear import AE, VAE
@@ -60,14 +61,17 @@ def build_loss(config: dict):
 
 
 # ================================ Data =================================
-transform = transforms.ToTensor()
-train_dataset = datasets.MNIST(root='./data', train=True, download=True, transform=transform)
-test_dataset = datasets.MNIST(root='./data', train=False, download=True, transform=transform)
-# train_dataset = datasets.FashionMNIST(root='./data', train=True, download=True, transform=transform)
-# test_dataset = datasets.FashionMNIST(root='./data', train=False, download=True, transform=transform)
+train_loader, test_loader = get_mnist_loaders(
+    CONFIG["batch_size"], CONFIG["test_batch_size"]
+)
+# transform = transforms.ToTensor()
+# train_dataset = datasets.MNIST(root='./data', train=True, download=True, transform=transform)
+# test_dataset = datasets.MNIST(root='./data', train=False, download=True, transform=transform)
+# # train_dataset = datasets.FashionMNIST(root='./data', train=True, download=True, transform=transform)
+# # test_dataset = datasets.FashionMNIST(root='./data', train=False, download=True, transform=transform)
 
-train_loader = DataLoader(train_dataset, batch_size=CONFIG["batch_size"], shuffle=True)
-test_loader = DataLoader(test_dataset, batch_size=CONFIG["test_batch_size"], shuffle=False)
+# train_loader = DataLoader(train_dataset, batch_size=CONFIG["batch_size"], shuffle=True)
+# test_loader = DataLoader(test_dataset, batch_size=CONFIG["test_batch_size"], shuffle=False)
 
 # ================================ Run ==================================
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -84,3 +88,7 @@ print("Test - " + ", ".join(f"{name}: {value:.2f}" for name, value in metrics.it
 z_points, labels = get_latent_points(model, test_loader, device)
 show_latent_map(model, z_points, labels, device, use_classifier=CONFIG["use_classifier"])
 show_latent_grid(model, device)
+
+images, labels = next(iter(test_loader))
+show_denoising(model, images, labels, device,
+               use_classifier=CONFIG["use_classifier"])
