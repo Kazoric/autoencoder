@@ -1,9 +1,13 @@
+from data.transforms import add_gaussian_noise
+
+
 class Trainer:
-    def __init__(self, model, optimizer, loss_fn, device):
+    def __init__(self, model, optimizer, loss_fn, device, noise_std: float = 0.0):
         self.model = model
         self.optimizer = optimizer
         self.loss_fn = loss_fn
         self.device = device
+        self.noise_std = noise_std
 
     def train_epoch(self, loader):
         self.model.train()
@@ -13,9 +17,10 @@ class Trainer:
 
         for images, labels in loader:
             images, labels = images.to(self.device), labels.to(self.device)
+            inputs = add_gaussian_noise(images, std=self.noise_std) if self.noise_std > 0 else images
 
             self.optimizer.zero_grad()
-            outputs = self.model(images)
+            outputs = self.model(inputs)
             losses = self.loss_fn(outputs, images, labels)
             losses["loss"].backward()
             self.optimizer.step()

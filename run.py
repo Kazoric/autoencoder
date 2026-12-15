@@ -19,6 +19,7 @@ CONFIG = {
     "loss": "vae",              # recon | joint | vae
     "use_classifier": True,
     "num_classes": 10,
+    "noise_std": 0.3,           # > 0 enables denoising training
     "cls_weight": 50.0,
     "beta": 1.0,
     "epochs": 20,
@@ -64,14 +65,6 @@ def build_loss(config: dict):
 train_loader, test_loader = get_mnist_loaders(
     CONFIG["batch_size"], CONFIG["test_batch_size"]
 )
-# transform = transforms.ToTensor()
-# train_dataset = datasets.MNIST(root='./data', train=True, download=True, transform=transform)
-# test_dataset = datasets.MNIST(root='./data', train=False, download=True, transform=transform)
-# # train_dataset = datasets.FashionMNIST(root='./data', train=True, download=True, transform=transform)
-# # test_dataset = datasets.FashionMNIST(root='./data', train=False, download=True, transform=transform)
-
-# train_loader = DataLoader(train_dataset, batch_size=CONFIG["batch_size"], shuffle=True)
-# test_loader = DataLoader(test_dataset, batch_size=CONFIG["test_batch_size"], shuffle=False)
 
 # ================================ Run ==================================
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -79,16 +72,25 @@ model = build_model(CONFIG).to(device)
 optimizer = optim.Adam(model.parameters(), lr=CONFIG["lr"])
 loss_fn = build_loss(CONFIG)
 
-trainer = Trainer(model, optimizer, loss_fn=loss_fn, device=device)
+trainer = Trainer(model, optimizer, loss_fn=loss_fn, device=device, noise_std=CONFIG["noise_std"])
 trainer.train(train_loader, epochs=CONFIG["epochs"])
 
 metrics = evaluate(model, test_loader, device, loss_fn=loss_fn)
-print("Test - " + ", ".join(f"{name}: {value:.2f}" for name, value in metrics.items()))
+print("Test (clean) - " + ", ".join(f"{name}: {value:.2f}" for name, value in metrics.items()))
+
+if CONFIG["noise_std"] > 0:
+    metrics = evaluate(model, test_loader, device, loss_fn=loss_fn, noise_std=CONFIG["noise_std"])
+    print("Test (noisy) - " + ", ".join(f"{name}: {value:.2f}" for name, value in metrics.items()))
+
+# trainer = Trainer(model, optimizer, loss_fn=loss_fn, device=device)
+# trainer.train(train_loader, epochs=CONFIG["epochs"])
+
+# metrics = evaluate(model, test_loader, device, loss_fn=loss_fn)
+# print("Test - " + ", ".join(f"{name}: {value:.2f}" for name, value in metrics.items()))
 
 z_points, labels = get_latent_points(model, test_loader, device)
 show_latent_map(model, z_points, labels, device, use_classifier=CONFIG["use_classifier"])
 show_latent_grid(model, device)
 
 images, labels = next(iter(test_loader))
-show_denoising(model, images, labels, device,
-               use_classifier=CONFIG["use_classifier"])
+show_denoising(model, images, labels, device, use_classifier=CONFIG["use_classifier"])

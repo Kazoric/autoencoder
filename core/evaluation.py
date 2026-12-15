@@ -1,6 +1,8 @@
 import torch
 from torch import Tensor
 
+from data.transforms import add_gaussian_noise
+
 
 @torch.no_grad()
 def get_latent_points(model, loader, device) -> tuple[Tensor, Tensor]:
@@ -11,7 +13,7 @@ def get_latent_points(model, loader, device) -> tuple[Tensor, Tensor]:
 
 
 @torch.no_grad()
-def evaluate(model, loader, device, loss_fn) -> dict:
+def evaluate(model, loader, device, loss_fn, noise_std: float = 0.0) -> dict:
     model.eval()
     totals: dict = {}
     n = 0
@@ -20,7 +22,8 @@ def evaluate(model, loader, device, loss_fn) -> dict:
 
     for images, labels in loader:
         images, labels = images.to(device), labels.to(device)
-        outputs = model(images)
+        inputs = add_gaussian_noise(images, std=noise_std) if noise_std > 0 else images
+        outputs = model(inputs)
         losses = loss_fn(outputs, images, labels)
         for name, value in losses.items():
             totals[name] = totals.get(name, 0.0) + value.item()
