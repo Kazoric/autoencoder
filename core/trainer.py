@@ -28,9 +28,14 @@ class Trainer:
             total_loss += losses["loss"].item()
             logits = outputs.get("logits", None)
             if logits is not None:
-                preds = logits.argmax(dim=1)
-                correct += (preds == labels).sum().item()
-                classified += labels.size(0)
+                if labels.dim() > 1:
+                    preds = (logits > 0).float()
+                    correct += (preds == labels).sum().item()
+                    classified += labels.numel()
+                else:
+                    preds = logits.argmax(dim=1)
+                    correct += (preds == labels).sum().item()
+                    classified += labels.size(0)
 
         metrics = {"loss": total_loss / len(loader.dataset)}
         if classified > 0:

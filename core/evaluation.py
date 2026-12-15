@@ -30,8 +30,14 @@ def evaluate(model, loader, device, loss_fn, noise_std: float = 0.0) -> dict:
 
         logits = outputs.get("logits", None)
         if logits is not None:
-            correct += (logits.argmax(dim=1) == labels).sum().item()
-            classified += labels.size(0)
+            if labels.dim() > 1:
+                preds = (logits > 0).float()
+                correct += (preds == labels).sum().item()
+                classified += labels.numel()
+            else:
+                preds = logits.argmax(dim=1)
+                correct += (preds == labels).sum().item()
+                classified += labels.size(0)
 
         n += images.size(0)
 
